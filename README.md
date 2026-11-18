@@ -123,7 +123,8 @@ estás pasando.
 - `tests/ui_test.py`: 21 pruebas de la interfaz con el mouse (perillas, arrastrar en la gráfica y el techo, doble clic,
   rueda, botones, menú de presets). Cada una pasa, pero en REAPER 7.86 una corrida completa suele tener 2–4 fallas
   sueltas: a veces REAPER no le pasa a la gráfica un "soltar" del mouse inyectado (medido: `mouse_cap` queda en 1 con
-  el botón suelto) y el clic siguiente no cuenta. La prueba de Nube Limit falla igual en el mismo REAPER.
+  el botón suelto) y el clic siguiente no cuenta. La prueba de Nube Limit falla igual en el mismo REAPER. Con el mouse
+  real no pasa (probado a mano: doble clic + clic, doble clic + arrastre y dos clics seguidos, ~30 veces, sin fallas).
   `tests/perf.lua`: CPU.
 
 Los casos con música usan grabaciones propias que no están en el repo (`tests/signals/`, las crea `tests/make_signals.py`

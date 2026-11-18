@@ -35,7 +35,7 @@ gfx_ext_retina = 1;
 NT = 97; NPH = 25;                   // filtro del oversampling: 97 coef. a 4x (25 por fase), latencia 24 muestras
 OSLAT = 24;
 upc = 0; dnc = 100;                  // coeficientes: fases 1-3 x 24 (subir) y los 97 (bajar)
-dk = 200; dh = 240; ND = 36;         // bajar: los 36 coef. no nulos de la mitad (el filtro es simetrico)
+os_dk = 200; os_dh = 240; ND = 36;         // bajar: los 36 coef. no nulos de la mitad (el filtro es simetrico)
 xhL = 300; xhR = 400;                // historial de entrada (32, escrito dos veces)
 cbL = 500; cbR = 800;                // lo que se quita a 4x (128, escrito dos veces)
 dvL = 1100; dvR = 1140; dhL = 1180; dhR = 1220;   // retrasos de 24 (anillos de 32)
@@ -46,6 +46,10 @@ hitmem = 6000;
 function clamp(x, a, b) ( x < a ? a : x > b ? b : x );
 function db2a(x) ( 10 ^ (x / 20) );
 function a2db(x) ( 20 * log10(x + 0.0000000001) );
+// versiones solo para el hilo de audio: en EEL2 los parametros y local() de una funcion son compartidos entre el
+// audio y la grafica (otro hilo); si los dos llaman a la misma funcion a la vez se pisan los valores
+function a2db_s(v_s) ( 20 * log10(v_s + 0.0000000001) );
+function db2a_s(d_s) ( 10 ^ (d_s / 20) );
 function nlog(v, a, b) ( log(v / a) / log(b / a) );
 function dlog(n, a, b) ( a * (b / a) ^ n );
 function nlin(v, a, b) ( (v - a) / (b - a) );
@@ -88,6 +92,17 @@ function clip(x) local(m t)
   ) : x;
 );
 
+// copia para la interfaz: los local() de EEL2 son compartidos entre el hilo de audio y el de la grafica, asi que la
+// grafica no puede llamar a clip() (le pisaria las variables al audio)
+function clip_ui(x) local(um ut)
+(
+  um = abs(x);
+  um > ka ? (
+    kr > 0.000000001 ? ( ut = exp(-2 * (um - ka) / kr); um = ka + kr * (1 - ut) / (1 + ut); ) : um = ka;
+    x > 0 ? um : -um
+  ) : x;
+);
+
 // ---------------------------------------------------------------- oversampling 4x
 // sinc con ventana de Kaiser (beta 6.2): plano hasta 20 kHz, -64 dB desde 28 kHz (a 48 kHz)
 function bessel0(x) local(s t k)
@@ -111,7 +126,7 @@ function os_design() local(k n w sum p j ps i)
   );
   // bajar: k y 96-k comparten coeficiente; solo los no nulos
   i = 0; k = 0;
-  loop(48, (k % 4) != 0 ? ( dk[i] = k; dh[i] = dnc[k]; i += 1; ); k += 1; );
+  loop(48, (k % 4) != 0 ? ( os_dk[i] = k; os_dh[i] = dnc[k]; i += 1; ); k += 1; );
   dhc = dnc[48];
 );
 // guarda lo que se quita de una muestra a 4x; devuelve cuanto se recorto (1 = nada)
@@ -151,7 +166,7 @@ function os_step(vL, vR) local(p j aL aR pL pR cp h k i)
     os_dc -= 1;
     pL = cbL + (cw & 127) + 128; pR = cbR + (cw & 127) + 128;
     aL = dhc * pL[-48]; aR = dhc * pR[-48]; i = 0;
-    loop(ND, k = dk[i]; h = dh[i]; aL += h * (pL[-k] + pL[k - 96]); aR += h * (pR[-k] + pR[k - 96]); i += 1; );
+    loop(ND, k = os_dk[i]; h = os_dh[i]; aL += h * (pL[-k] + pL[k - 96]); aR += h * (pR[-k] + pR[k - 96]); i += 1; );
     os_dL = aL; os_dR = aR;
   ) : ( os_dL = os_dR = 0; );
 );
@@ -164,8 +179,8 @@ function os_reset()
 // ---------------------------------------------------------------- parametros
 function update_params()
 (
-  gin = db2a(slider1); C = db2a(slider2); ka = C * db2a(-slider3); kr = C - ka;
-  gout = db2a(slider4);
+  gin = db2a_s(slider1); C = db2a_s(slider2); ka = C * db2a_s(-slider3); kr = C - ka;
+  gout = db2a_s(slider4);
   md = slider5; rot = slider7; unity = slider12; dlt = slider13;
   go = unity ? gout / gin : gout;
   slider11 != os ? ( os = slider11; os_reset(); );
@@ -249,7 +264,7 @@ update_params();
 upd ? ( upd = 0; update_params(); );
 rst_stats ? ( rst_stats = 0; stats_reset(); );
 _ps = play_state & 1; _ps && !last_ps ? stats_reset(); last_ps = _ps;
-st_n > 0 ? ( slider15 = clamp(a2db(st_max), 0, 60); slider16 = 100 * st_c / st_n; );
+st_n > 0 ? ( slider15 = min(max(a2db_s(st_max), 0), 60); slider16 = 100 * st_c / st_n; );
 
 @sample
 a_inL = spl0; a_inR = spl1;
@@ -285,7 +300,7 @@ a_x = max(abs(a_vL), abs(a_vR)); a_x > h_in ? h_in = a_x;
 a_x = max(abs(a_yL), abs(a_yR)); a_x > h_out ? h_out = a_x;
 (a_hc -= 1) <= 0 ? (
   a_hc = hslot;
-  histIn[hw] = a2db(h_in); histOut[hw] = a2db(h_out); histGR[hw] = a2db(h_gr);
+  histIn[hw] = a2db_s(h_in); histOut[hw] = a2db_s(h_out); histGR[hw] = a2db_s(h_gr);
   (hw += 1) >= NH ? hw = 0;
   h_in = h_out = 0; h_gr = 1;
 );
@@ -605,7 +620,7 @@ acc(0.6); gfx_line(_cx0, c2y(slider2), _cx0 + _cs, c2y(slider2));
 acc(1);
 _px = -1; _i = 0;
 loop(121,
-  _di = CBOT + (CTOP - CBOT) * _i / 120; _do = a2db(abs(clip(db2a(_di))));
+  _di = CBOT + (CTOP - CBOT) * _i / 120; _do = a2db(abs(clip_ui(db2a(_di))));
   _xx = c2x(_di); _yy = c2y(_do);
   _px >= 0 ? ( gfx_line(_px, _py, _xx, _yy, 1); gfx_line(_px, _py + 1, _xx, _yy + 1, 1); );
   _px = _xx; _py = _yy; _i += 1;
@@ -613,7 +628,7 @@ loop(121,
 // punto: nivel de ahora (pico reciente de la entrada con empuje)
 lvl = max(h_in > 0 ? a2db(h_in) : -200, lvl - 0.6);
 lvl > CBOT ? (
-  _do = a2db(abs(clip(db2a(lvl))));
+  _do = a2db(abs(clip_ui(db2a(lvl))));
   gfx_set(1, 1, 1, 0.9); gfx_circle(c2x(lvl), c2y(_do), 4 * SC, 1, 1);
 );
 fnt(2); gfx_set(0.50, 0.53, 0.60, 1);

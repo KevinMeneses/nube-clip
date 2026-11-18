@@ -120,7 +120,9 @@ estás pasando.
   graves deja 1 kHz intacto (−12.00) y recorta 50 Hz, respuesta al impulso plana en solo graves y en la rotación
   (±0.000 dB), igual volumen, escuchar cambios = entrada − salida (−150 dB), latencia compensada (muestra 48000 exacta),
   medidor de recorte (±0.01 dB) y % del tiempo, picos de los 21 presets.
-- `tests/ui_test.py`: 21 pruebas de la interfaz con el mouse. `tests/perf.lua`: CPU.
+- `tests/ui_test.py`: 21 pruebas de la interfaz con el mouse (perillas, arrastrar en la gráfica y el techo, doble clic,
+  rueda, botones, menú de presets). Cada una pasó, pero si otra app toma el foco mientras corre se pierden clics:
+  correrla sin tocar la Mac. `tests/perf.lua`: CPU.
 
 Los casos con música usan grabaciones propias que no están en el repo (`tests/signals/`, las crea `tests/make_signals.py`
 desde el premaster de Nube baja); sin ellas esos casos no se pueden correr.
@@ -132,5 +134,7 @@ desde el premaster de Nube baja); sin ellas esos casos no se pueden correr.
 - 4x: d = u − recorte(u) con u = la señal subida a 4x (fase 0 = la muestra misma; fases 1–3 con 24 coeficientes);
   d se filtra y se baja (73 coeficientes no nulos, simétricos) y la salida es la señal retrasada 24 muestras menos d.
   Si en la ventana del filtro nada puede pasar la rodilla (cota: suma de |coeficientes| × pico), no se calcula nada.
+- La gráfica corre en otro hilo: el audio usa sus propias funciones (`a2db_s`, `db2a_s`, `clip`) y la gráfica las
+  suyas (`clip_ui`), porque en EEL2 los parámetros y `local()` de una función se comparten entre hilos.
 - Con 4x la salida puede pasar el techo un poco (el filtro "rebota" en material con mucho agudo; en la batería de prueba,
   hasta +1.6 dB), igual que con el oversampling de REAPER. El limitador que sigue lo agarra.

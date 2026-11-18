@@ -13,23 +13,37 @@ def wheel(n): subprocess.run(["swift", str(ROOT / "tests/scroll.swift"), str(n)]
 def shot(path): subprocess.run(["screencapture", "-x", "-R32,65,1000,693", path], check=True); return path
 def dump():
     p = ROOT / "tests/out/dump.txt"; p.unlink(missing_ok=True)
-    subprocess.Popen(["/Applications/REAPER.app/Contents/MacOS/REAPER", "-nonewinst", str(ROOT / "tests/ui_dump.lua")],
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # el REAPER -nonewinst es otro proceso "REAPER" que macOS activa un momento: hay que esperar a que termine y
+    # devolver el foco a la instancia de la prueba, o el siguiente clic solo activa la ventana y no le llega al FX
+    pr = subprocess.Popen(["/Applications/REAPER.app/Contents/MacOS/REAPER", "-nonewinst", str(ROOT / "tests/ui_dump.lua")],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    out = "(sin respuesta)"
     for _ in range(40):
-        if p.exists() and "done" in p.read_text(): return p.read_text().replace("done\n", "")
+        if p.exists() and "done" in p.read_text(): out = p.read_text().replace("done\n", ""); break
         time.sleep(0.25)
-    return "(sin respuesta)"
+    try: pr.wait(5)
+    except subprocess.TimeoutExpired: pass
+    front(); time.sleep(0.3)
+    return out
 def param(n):
     """valor formateado del slider n"""
     m = re.search(rf"^{n} (.*)$", dump(), re.M); return m.group(1).rsplit(" = ", 1)[1] if m else None
 def num(s): return float(s.split()[0]) if s else float("nan")
+def flush():
+    """REAPER a veces no le pasa a la gráfica un "soltar" (medido: mouse_cap queda en 1 con el botón suelto) y el
+    apretón siguiente no cuenta como clic. Un clic en el pie (zona sin controles) lo limpia; si no estaba pegado, no hace nada."""
+    q = pt(500, 627); cc(f"m:{q}", f"dd:{q}", f"du:{q}"); time.sleep(0.3)
 def click(x, y):
     """mover, apretar y soltar con 60 ms entre cada uno: un clic instantaneo puede caer entre dos cuadros (60 Hz)"""
-    p = pt(x, y); cc(f"m:{p}", f"dd:{p}", f"du:{p}")
+    flush(); p = pt(x, y); cc(f"m:{p}", f"dd:{p}", f"du:{p}")
+def dclick(x, y):
+    """doble clic a velocidad humana: el dc: de cliclick es tan rápido que a veces la gráfica no ve el último soltar
+    y el JSFX cree que el botón sigue apretado (el clic siguiente se pierde)"""
+    flush(); p = pt(x, y); cc(f"m:{p}", f"dd:{p}", f"du:{p}", f"dd:{p}", f"du:{p}")
 def drag(x0, y0, x1, y1, steps=8):
-    cc(f"dd:{pt(x0, y0)}")
-    for k in range(1, steps + 1): cc(f"m:{pt(x0 + (x1 - x0) * k / steps, y0 + (y1 - y0) * k / steps)}")
-    cc(f"du:{pt(x1, y1)}")
+    """arrastre con CGEvent (tests/mouse.swift): cliclick a veces pierde el apretón después de un doble clic"""
+    flush(); front(); subprocess.run(["swift", str(ROOT / "tests/mouse.swift"), *map(str, (WX + x0, WY + y0, WX + x1, WY + y1, steps))], check=True)
+    time.sleep(0.4)
 # layout (ventana 1000x640): dy = 54, dh = 400, py = 464; curva en x 756..986, medidores 648..744
 PY = 464
 MODE = lambda k: (62 + k * 124 + 60, PY + 20)

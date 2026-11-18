@@ -121,8 +121,10 @@ estás pasando.
   (±0.000 dB), igual volumen, escuchar cambios = entrada − salida (−150 dB), latencia compensada (muestra 48000 exacta),
   medidor de recorte (±0.01 dB) y % del tiempo, picos de los 21 presets.
 - `tests/ui_test.py`: 21 pruebas de la interfaz con el mouse (perillas, arrastrar en la gráfica y el techo, doble clic,
-  rueda, botones, menú de presets). Cada una pasó, pero si otra app toma el foco mientras corre se pierden clics:
-  correrla sin tocar la Mac. `tests/perf.lua`: CPU.
+  rueda, botones, menú de presets). Cada una pasa, pero en REAPER 7.86 una corrida completa suele tener 2–4 fallas
+  sueltas: a veces REAPER no le pasa a la gráfica un "soltar" del mouse inyectado (medido: `mouse_cap` queda en 1 con
+  el botón suelto) y el clic siguiente no cuenta. La prueba de Nube Limit falla igual en el mismo REAPER.
+  `tests/perf.lua`: CPU.
 
 Los casos con música usan grabaciones propias que no están en el repo (`tests/signals/`, las crea `tests/make_signals.py`
 desde el premaster de Nube baja); sin ellas esos casos no se pueden correr.

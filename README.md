@@ -16,9 +16,16 @@ and dancehall. ~5.5 % CPU in the worst case.
 It reproduces the clipping stage of the final master of "Nube baja" (phase rotation 300 Hz + 1 kHz, +15.8 dB drive,
 soft clip with 0 dB ceiling and 3 dB knee at 4x): same LUFS and true peak, residual −58.7 dB on the whole master.
 
+**Two versions, side by side** — **Nube Clip 2** (`nube_clip_2.jsfx`) is the same clipper without the phase rotation, which
+now lives in [Nube Fase](https://github.com/KevinMeneses/nube-fase) (put it right before the clipper). **Nube Clip 1.0**
+stays as it is, so saved projects keep sounding the same. Without rotation both versions null exactly; with it,
+Nube Fase + Nube Clip 2 matches 1.0 below −150 dB. The five presets that used rotation say "+ Nube Fase antes" in version 2.
+
+![Nube Clip 2](docs/captura_2.png)
+
 **Install** — with [ReaPack](https://reapack.com): *Extensions → ReaPack → Import repositories*, paste
-`https://github.com/KevinMeneses/nube-plugins/raw/main/index.xml`, then install **Nube Clip**. Or copy `nube_clip.jsfx`
-into `REAPER/Effects/Nube Clip/` (on macOS `./install.sh` links it). It shows up as **JS: Nube Clip**. The interface is in Spanish.
+`https://github.com/KevinMeneses/nube-plugins/raw/main/index.xml`, then install **Nube Clip 2** (or **Nube Clip**, 1.0). Or copy the `.jsfx` files
+into `REAPER/Effects/Nube Clip/` (on macOS `./install.sh` links it). They show up as **JS: Nube Clip** and **JS: Nube Clip 2**. The interface is in Spanish.
 
 **How it was made** — designed and built with [Claude Code](https://claude.com/claude-code). Since an AI can't
 listen, every feature is verified by rendering test cases inside REAPER and comparing them with the original JSFX,
@@ -37,6 +44,30 @@ Une tres JSFX que usé en "Nube baja": `claude_softclip` (recorte), `claude_lowc
 `claude_allpass` (rotación de fase + empuje). Con el oversampling apagado da **exactamente** lo mismo que ellos
 (archivos idénticos); con el preset "Nube baja" reproduce la etapa del master X1v/X20.
 
+## Las dos versiones
+
+- **Nube Clip 2** (`nube_clip_2.jsfx`): el mismo clipper sin la rotación de fase. Es la que conviene en proyectos nuevos.
+- **Nube Clip 1.0** (`nube_clip.jsfx`): se queda como está, para que los proyectos guardados suenen igual.
+
+La rotación ahora va en [Nube Fase](https://github.com/KevinMeneses/nube-fase), que además muestra cuánto se gana y busca
+el mejor giro. Los presets que la usaban dicen "+ Nube Fase antes" en la 2.
+
+### Pasar un proyecto de la 1.0 a la 2
+
+1. **¿La rotación está encendida?** Si está apagada, salta al paso 3.
+2. Pon **Nube Fase justo antes** del clipper y carga su preset **"Como Nube Clip"** (300 Hz + 1 kHz, Q 0.7). Si en la 1.0
+   tenías otros valores, copia Frecuencia 1 y 2 a los puntos 1 y 2, y el mismo Q en los dos.
+3. Pon **Nube Clip 2** en el lugar de la 1.0 y copia el resto: modo, empuje, techo, rodilla, salida, corte, oversampling e
+   igual volumen.
+
+Así suena igual que antes: sin rotación la diferencia es cero, y con Nube Fase queda por debajo de −150 dB. No dejes la
+rotación encendida en la 1.0 con Nube Fase antes: rotaría dos veces.
+
+Los sliders tienen el mismo número en las dos (en la 2, del 7 al 10 no existen). Por eso, en una copia del `.rpp`, cambiar
+`nube_clip.jsfx` por `nube_clip_2.jsfx` conserva los ajustes. La rotación se pierde: hay que agregar Nube Fase aparte.
+
+## Qué hace
+
 - **Recorte**: lineal hasta la rodilla y luego tanh hasta el techo (la fórmula de `claude_softclip`). Techo −40 a
   0 dB, rodilla 0–12 dB (0 = recorte duro), empuje −12 a +24 dB, salida ±12 dB.
 - **Oversampling 4x** propio (sinc con ventana de Kaiser, 97 coeficientes: plano hasta 20 kHz, −64 dB desde 28 kHz).
@@ -44,7 +75,7 @@ Une tres JSFX que usé en "Nube baja": `claude_softclip` (recorte), `claude_lowc
   Baja el aliasing 30 dB (7 kHz recortado duro: −14.7 → −45.0 dB). Latencia 24 muestras (REAPER la compensa).
 - **Solo graves**: cruce Linkwitz-Riley de 4º orden (40–300 Hz, el de `claude_lowclip`); recorta solo lo de abajo
   (kick, 808) y lo de arriba pasa intacto. La suma es plana. En este modo empuje y salida son solo de los graves.
-- **Rotación de fase** opcional: dos pasa-todo RBJ (frecuencias 20 Hz–5 kHz, Q 0.3–2). No cambian el tono; emparejan los
+- **Rotación de fase** opcional (solo en la 1.0): dos pasa-todo RBJ (frecuencias 20 Hz–5 kHz, Q 0.3–2). No cambian el tono; emparejan los
   picos antes de recortar. El empuje va después, como en `claude_allpass`.
 - **Medidor de recorte**: dB que se quitan ahora (barra CLIP y número arriba), máximo y % del tiempo recortando (mientras
   suena; se reinician al dar play o con clic). También como parámetros 15 y 16 (para leerlos desde scripts).
@@ -60,7 +91,8 @@ Une tres JSFX que usé en "Nube baja": `claude_softclip` (recorte), `claude_lowc
 ./install.sh
 ```
 
-Crea un enlace en `~/Library/Application Support/REAPER/Effects/Nube Clip/`. En REAPER aparece como **JS: Nube Clip**.
+Crea los enlaces en `~/Library/Application Support/REAPER/Effects/Nube Clip/`. En REAPER aparecen como **JS: Nube Clip** y
+**JS: Nube Clip 2**.
 
 ## Cómo se usa
 
@@ -77,6 +109,8 @@ estás pasando.
 | Reiniciar máximo y % | Clic en la curva (o dar play) |
 
 ## Presets
+
+Los mismos en las dos versiones. Donde dice "Rotación", en la 2 hay que poner Nube Fase antes (preset "Como Nube Clip").
 
 | Preset | Qué hace |
 |---|---|
@@ -126,6 +160,12 @@ estás pasando.
   el botón suelto) y el clic siguiente no cuenta. La prueba de Nube Limit falla igual en el mismo REAPER. Con el mouse
   real no pasa (probado a mano: doble clic + clic, doble clic + arrastre y dos clics seguidos, ~30 veces, sin fallas).
   `tests/perf.lua`: CPU.
+
+**Nube Clip 2** (en un REAPER aparte, no tocan el que esté abierto):
+
+- `tests/clip2.sh`: la 2 contra la 1.0 sobre 8 s de música, 28 casos (los 21 presets, sin 4x, igual volumen, escuchar cambios,
+  solo graves). Los 20 sin rotación dan cero de diferencia; los 8 con rotación, contra Nube Fase + la 2, −150 dB o menos.
+- `tests/clip2_ui.sh`: perillas, botones, arrastres y capturas con un mouse simulado (no prueba el menú de presets).
 
 Los casos con música usan grabaciones propias que no están en el repo (`tests/signals/`, las crea `tests/make_signals.py`
 desde el premaster de Nube baja); sin ellas esos casos no se pueden correr.
